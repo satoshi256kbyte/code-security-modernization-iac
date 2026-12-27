@@ -14,6 +14,7 @@ CDK(TypeScript)で書きます。
 
 Continuum の環境と連携、Transform のソースと分析は、CloudFormation のリソースが見つからなかったので、このリポジトリでは作りません。
 GitHub App のインストールと認可も、ブラウザで行う手動の作業です。
+手順は [docs/手動作業の手順.md](docs/手動作業の手順.md) にあります。
 
 ## 使い方
 
