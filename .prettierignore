@@ -1,0 +1,7 @@
+node_modules
+cdk.out
+coverage
+out
+pnpm-lock.yaml
+# Markdown は markdownlint-cli2 で検査する
+*.md

@@ -1,0 +1,3 @@
+# インストール時のスクリプトを動かす依存は、必要なものだけにする
+allowBuilds:
+  esbuild: true

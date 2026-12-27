@@ -1,0 +1,159 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # AWS には接続しない。デプロイはしない
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: フォーマット
+        run: pnpm run format:check
+      - name: リント
+        run: pnpm run lint
+      - name: 型検査
+        run: pnpm run typecheck
+      - name: Markdown
+        run: pnpm run lint:md
+
+  # 単体テスト。テンプレートの検査と、AWS Emulator に入れて確かめる検査の両方
+  unit:
+    name: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: テンプレートの検査とカバレッジ
+        run: pnpm exec vitest run --project unit --coverage
+      # AWS Emulator は Docker で動かす。イメージのビルドは約 1 分かかるので、バージョンと Dockerfile が同じなら、tar にしたものを読み込む
+      - name: AWS Emulator のイメージのキャッシュ
+        id: emulator-image
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/aws-emulator-image.tar
+          key: aws-emulator-image-${{ runner.arch }}-${{ hashFiles('test/emulator/versions.env', 'test/emulator/image/Dockerfile') }}
+      - name: キャッシュしたイメージを読み込む
+        if: steps.emulator-image.outputs.cache-hit == 'true'
+        run: docker load -i "${{ runner.temp }}/aws-emulator-image.tar"
+      - name: AWS Emulator に入れて確かめる
+        run: pnpm run test:emulator
+      - name: ビルドしたイメージを保存する(キャッシュは、ジョブが成功したときだけ保存される)
+        if: steps.emulator-image.outputs.cache-hit != 'true'
+        run: |
+          . test/emulator/versions.env
+          docker save "aws-emulator:${AWS_EMULATOR_VERSION}" -o "${{ runner.temp }}/aws-emulator-image.tar"
+
+  # cdk-nag。指摘があると synth が失敗する
+  cdk-nag:
+    name: cdk-nag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: synth(cdk-nag の AwsSolutions を通す)
+        # 予算の上限と通知先は、デプロイのときに渡す値。ここは検査のためのダミー
+        run: pnpm run synth -c monthlyBudgetUsd=50 -c budgetNotificationEmail=dev@example.com
+
+  secrets:
+    name: secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v7
+      - name: gitleaks のキャッシュ
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: gitleaks
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}
+      - name: gitleaks を入れる(キャッシュがないときだけ)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          curl -sSfL -o "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o gitleaks_checksums.txt "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks_checksums.txt | sha256sum --check -
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          rm "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks_checksums.txt
+      - name: 秘密情報
+        run: ./gitleaks git --redact --no-banner .
+
+  workflows:
+    name: workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+    steps:
+      - uses: actions/checkout@v7
+      - name: actionlint のキャッシュ
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: actionlint
+          key: actionlint-${{ env.ACTIONLINT_VERSION }}-${{ runner.os }}
+      - name: actionlint を入れる(キャッシュがないときだけ)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash <(curl -sSfL "https://raw.githubusercontent.com/rhysd/actionlint/v${ACTIONLINT_VERSION}/scripts/download-actionlint.bash") "${ACTIONLINT_VERSION}"
+      - name: ワークフロー
+        run: ./actionlint -color
+
+  # SCA
+  sca:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: OSV-Scanner
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
+        with:
+          scan-args: |-
+            --lockfile=pnpm-lock.yaml
+            --config=osv-scanner.toml
+            --format=sarif
+            --output=osv-results.sarif
+      - name: 結果を Code scanning に送る
+        if: always()
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: osv-results.sarif
+          category: osv-scanner
+
+  # SAST
+  sast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: codeql
