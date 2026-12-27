@@ -8,12 +8,12 @@ const app = new App();
 const config = readConfig((key) => app.node.tryGetContext(key));
 
 new CostGuardStack(app, "CostGuardStack", {
-  stackName: "continuum-transform-cost-guard",
+  stackName: "code-security-modernization-cost-guard",
   monthlyLimitUsd: config.monthlyBudgetUsd,
   notificationEmail: config.budgetNotificationEmail,
 });
 new TransformScheduleRoleStack(app, "TransformScheduleRoleStack", {
-  stackName: "continuum-transform-schedule-role",
+  stackName: "code-security-modernization-schedule-role",
 });
 
 addNag(app);

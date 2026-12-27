@@ -1,4 +1,4 @@
-# continuum-transform-iac
+# Code Security Modernization IaC
 
 AWS Continuum(code vulnerabilities)と AWS Transform continuous modernization を、小さく試すための AWS 側の土台です。
 CDK(TypeScript)で書きます。

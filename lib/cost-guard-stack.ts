@@ -29,7 +29,7 @@ export class CostGuardStack extends Stack {
 
     new budgets.CfnBudget(this, "MonthlyBudget", {
       budget: {
-        budgetName: "continuum-transform-monthly",
+        budgetName: "code-security-modernization-monthly",
         budgetType: "COST",
         timeUnit: "MONTHLY",
         budgetLimit: { amount: props.monthlyLimitUsd, unit: "USD" },

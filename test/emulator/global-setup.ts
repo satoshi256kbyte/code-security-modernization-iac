@@ -89,7 +89,7 @@ export default async function setup(project: TestProject): Promise<() => void> {
   const outDir = path.join(ROOT, "out");
   mkdirSync(outDir, { recursive: true });
   const home = mkdtempSync(path.join(outDir, "emulator-"));
-  const name = `continuum-transform-iac-emulator-${String(process.pid)}`;
+  const name = `code-security-modernization-iac-emulator-${String(process.pid)}`;
   const user =
     platform() === "linux"
       ? ["--user", `${String(process.getuid?.())}:${String(process.getgid?.())}`]

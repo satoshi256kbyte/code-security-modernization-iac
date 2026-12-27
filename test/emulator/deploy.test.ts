@@ -121,7 +121,7 @@ beforeAll(async () => {
 describe("AWS Emulator に入れたスケジュール用のロール", () => {
   it("transform-custom のサービスだけが引き受けられる", async () => {
     const { Role } = await iam.send(
-      new GetRoleCommand({ RoleName: "continuum-transform-schedule-role" }),
+      new GetRoleCommand({ RoleName: "code-security-modernization-schedule-role" }),
     );
     const document = JSON.parse(decodeURIComponent(String(Role?.AssumeRolePolicyDocument))) as {
       Statement: { Effect: string; Principal: { Service: string }; Action: string }[];
@@ -138,7 +138,9 @@ describe("AWS Emulator に入れたスケジュール用のロール", () => {
 
   it("AWSTransformCustomFullAccess が付いている", async () => {
     const { AttachedPolicies } = await iam.send(
-      new ListAttachedRolePoliciesCommand({ RoleName: "continuum-transform-schedule-role" }),
+      new ListAttachedRolePoliciesCommand({
+        RoleName: "code-security-modernization-schedule-role",
+      }),
     );
     expect(AttachedPolicies?.map((p) => p.PolicyName)).toEqual(["AWSTransformCustomFullAccess"]);
   });
@@ -146,7 +148,7 @@ describe("AWS Emulator に入れたスケジュール用のロール", () => {
   it("atx/ の下のシークレットを、このアカウントとリージョンで読める", async () => {
     const { PolicyDocument } = await iam.send(
       new GetRolePolicyCommand({
-        RoleName: "continuum-transform-schedule-role",
+        RoleName: "code-security-modernization-schedule-role",
         PolicyName: "AtxSourceCredentials",
       }),
     );
@@ -170,7 +172,7 @@ describe("AWS Emulator に入れた月額の予算", () => {
     const { Budget } = await budgets.send(
       new DescribeBudgetCommand({
         AccountId: accountId,
-        BudgetName: "continuum-transform-monthly",
+        BudgetName: "code-security-modernization-monthly",
       }),
     );
     expect(Budget?.TimeUnit).toBe("MONTHLY");
@@ -181,7 +183,7 @@ describe("AWS Emulator に入れた月額の予算", () => {
     const { Notifications } = await budgets.send(
       new DescribeNotificationsForBudgetCommand({
         AccountId: accountId,
-        BudgetName: "continuum-transform-monthly",
+        BudgetName: "code-security-modernization-monthly",
       }),
     );
     expect(Notifications?.map((n) => [n.NotificationType, n.Threshold])).toEqual(
@@ -197,7 +199,7 @@ describe("AWS Emulator に入れた月額の予算", () => {
       const { Subscribers } = await budgets.send(
         new DescribeSubscribersForNotificationCommand({
           AccountId: accountId,
-          BudgetName: "continuum-transform-monthly",
+          BudgetName: "code-security-modernization-monthly",
           Notification: notification,
         }),
       );

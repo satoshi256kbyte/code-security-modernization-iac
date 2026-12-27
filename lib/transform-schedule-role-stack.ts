@@ -12,7 +12,7 @@ export class TransformScheduleRoleStack extends Stack {
     super(scope, id, props);
 
     this.role = new iam.Role(this, "ScheduleRole", {
-      roleName: "continuum-transform-schedule-role",
+      roleName: "code-security-modernization-schedule-role",
       description: "Assumed by AWS Transform continuous modernization on each scheduled run",
       assumedBy: new iam.ServicePrincipal("transform-custom.amazonaws.com"),
       managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName("AWSTransformCustomFullAccess")],
