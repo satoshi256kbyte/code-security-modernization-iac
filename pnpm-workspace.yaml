@@ -1,3 +1,8 @@
 # インストール時のスクリプトを動かす依存は、必要なものだけにする
 allowBuilds:
   esbuild: true
+
+# OSV-Scanner が見つけた、開発用の依存の脆弱性を、修正版に上げる。
+# katex は markdownlint-cli2 が間接に使う。リントのときだけ使い、CDK のテンプレートにも実行物にも入らない。
+overrides:
+  "katex@<0.18.2": "^0.18.2"
